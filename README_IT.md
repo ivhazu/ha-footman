@@ -36,6 +36,10 @@ Footman è il valletto di casa: tiene d'occhio le entità che scegli e ti avvisa
 | Porta, finestra, serranda (`binary_sensor` door/window/garage_door/opening) | resta aperta più di N minuti, poi quando si chiude | *Porta ingresso è aperta da 10 minuti.* |
 | Perdita d'acqua, fumo, gas, CO, manomissione | appena scatta (**sempre critica**) e quando rientra | *Perdita d'acqua rilevata: Sensore lavandino!* |
 | Elettrodomestico "in funzione" (`binary_sensor` running) | passa da acceso a spento | *Ciclo terminato: Lavatrice.* |
+| Connettività (`binary_sensor` connectivity) | assente da più di 2 minuti, poi quando torna | *Connessione persa: Dongle Zigbee.* |
+| Batteria come `binary_sensor` | si scarica | *Batteria scarica: Telecamera atrio.* |
+| Problema (`binary_sensor` problem) | segnalato / risolto | *Problema segnalato: Tagliando.* |
+| Movimento, occupazione, presenza | movimento rilevato | *Movimento rilevato: Garage.* |
 | Interruttori, luci, prese, altri `binary_sensor` | acceso / spento | *Irrigatore: acceso.* |
 | Persone e tracker | arriva a casa / esce | *Andrea è a casa.* |
 | Batteria (`sensor` battery) | scende sotto la soglia (una volta) | *Batteria bassa: Sensore porta al 14%.* |

@@ -35,5 +35,11 @@
   "doorbell": "Someone rang: {name}.",
   "event": "{name}: {event_type}.",
   "state_changed": "{name}: {state}.",
-  "test": "Footman at your service. This is a test notification."
+  "test": "Footman at your service. This is a test notification.",
+  "battery_binary_low": "Battery low: {name}.",
+  "connectivity_lost": "Connection lost: {name}.",
+  "connectivity_restored": "Connection restored: {name}.",
+  "problem_on": "Problem reported: {name}.",
+  "problem_off": "Problem solved: {name}.",
+  "motion": "Motion detected: {name}."
 }

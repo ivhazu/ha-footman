@@ -22,7 +22,9 @@ from homeassistant.helpers.event import async_call_later, async_track_state_chan
 from .composer import Composer
 from .const import (
     BATTERY_HYSTERESIS,
+    CONNECTIVITY_GRACE_MINUTES,
     HAZARD_CLASSES,
+    MOTION_CLASSES,
     OPENING_CLASSES,
     RUNNING_CLASSES,
     TOGGLE_DOMAINS,
@@ -42,6 +44,10 @@ class Kind(StrEnum):
     OPENING = "opening"
     HAZARD = "hazard"
     RUNNING = "running"
+    CONNECTIVITY = "connectivity"
+    BATTERY_LOW = "battery_low"
+    PROBLEM = "problem"
+    MOTION = "motion"
     TOGGLE = "toggle"
     PERSON = "person"
     BATTERY = "battery"
@@ -62,6 +68,14 @@ def classify(state: State) -> Kind:
             return Kind.HAZARD
         if device_class in RUNNING_CLASSES:
             return Kind.RUNNING
+        if device_class == "connectivity":
+            return Kind.CONNECTIVITY
+        if device_class == "battery":
+            return Kind.BATTERY_LOW
+        if device_class == "problem":
+            return Kind.PROBLEM
+        if device_class in MOTION_CLASSES:
+            return Kind.MOTION
         return Kind.TOGGLE
     if domain in TOGGLE_DOMAINS:
         return Kind.TOGGLE
@@ -107,6 +121,8 @@ class EntityWatch:
         self._dispatch = dispatch
         self._open_timer: CALLBACK_TYPE | None = None
         self._unavailable_timer: CALLBACK_TYPE | None = None
+        self._disconnect_timer: CALLBACK_TYPE | None = None
+        self._disconnect_notified = False
         self._open_notified = False
         self._unavailable_notified = False
         self._battery_low = False
@@ -132,7 +148,7 @@ class EntityWatch:
     @callback
     def cancel(self) -> None:
         """Cancel pending timers."""
-        for attr in ("_open_timer", "_unavailable_timer"):
+        for attr in ("_open_timer", "_unavailable_timer", "_disconnect_timer"):
             if (unsub := getattr(self, attr)) is not None:
                 unsub()
                 setattr(self, attr, None)
@@ -261,6 +277,56 @@ class EntityWatch:
                 self._composer.text("running_finished", name=self._name(new)),
                 "finished",
             )
+
+    def _on_connectivity(self, old: State, new: State) -> None:
+        if old.state == new.state:
+            return
+        if new.state == "off":
+            if self._disconnect_timer is None:
+                self._disconnect_timer = async_call_later(
+                    self.hass,
+                    timedelta(minutes=CONNECTIVITY_GRACE_MINUTES),
+                    self._disconnect_elapsed,
+                )
+            return
+        if self._disconnect_timer:
+            self._disconnect_timer()
+            self._disconnect_timer = None
+        if self._disconnect_notified:
+            self._disconnect_notified = False
+            self._send(
+                self._composer.text("connectivity_restored", name=self._name(new)),
+                "connected",
+            )
+
+    @callback
+    def _disconnect_elapsed(self, _now: object) -> None:
+        self._disconnect_timer = None
+        state = self.hass.states.get(self.entity_id)
+        if state is None or state.state != "off":
+            return
+        self._disconnect_notified = True
+        self._send(
+            self._composer.text("connectivity_lost", name=self._name(state)),
+            "disconnected",
+        )
+
+    def _on_battery_low(self, old: State, new: State) -> None:
+        if old.state != "on" and new.state == "on":
+            self._send(
+                self._composer.text("battery_binary_low", name=self._name(new)),
+                "battery_low",
+            )
+
+    def _on_problem(self, old: State, new: State) -> None:
+        if old.state == new.state:
+            return
+        key = "problem_on" if new.state == "on" else "problem_off"
+        self._send(self._composer.text(key, name=self._name(new)), key)
+
+    def _on_motion(self, old: State, new: State) -> None:
+        if old.state != "on" and new.state == "on":
+            self._send(self._composer.text("motion", name=self._name(new)), "motion")
 
     def _on_toggle(self, old: State, new: State) -> None:
         if old.state == new.state or new.state not in ("on", "off"):

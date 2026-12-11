@@ -69,6 +69,9 @@ HAZARD_CLASSES: Final = frozenset(
     {"moisture", "smoke", "gas", "carbon_monoxide", "safety", "tamper", "heat"}
 )
 RUNNING_CLASSES: Final = frozenset({"running"})
+MOTION_CLASSES: Final = frozenset({"motion", "occupancy", "presence", "vibration"})
+# A connection must stay down this long before it is reported (avoids flapping).
+CONNECTIVITY_GRACE_MINUTES: Final = 2
 TOGGLE_DOMAINS: Final = frozenset({"switch", "light", "fan", "input_boolean", "siren"})
 
 UNAVAILABLE_STATES: Final = frozenset({"unavailable", "unknown"})

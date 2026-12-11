@@ -35,5 +35,11 @@
   "doorbell": "Hanno suonato: {name}.",
   "event": "{name}: {event_type}.",
   "state_changed": "{name}: {state}.",
-  "test": "Footman è al vostro servizio. Questa è una notifica di prova."
+  "test": "Footman è al vostro servizio. Questa è una notifica di prova.",
+  "battery_binary_low": "Batteria scarica: {name}.",
+  "connectivity_lost": "Connessione persa: {name}.",
+  "connectivity_restored": "Connessione ripristinata: {name}.",
+  "problem_on": "Problema segnalato: {name}.",
+  "problem_off": "Problema risolto: {name}.",
+  "motion": "Movimento rilevato: {name}."
 }

@@ -411,3 +411,64 @@ def _entry_id(hass: HomeAssistant) -> str:
 async def _time_zone(hass: HomeAssistant) -> None:
     """Run in the user's time zone."""
     await hass.config.async_set_time_zone("Europe/Rome")
+
+
+async def test_connectivity(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    """A short drop is ignored; a long one is reported, then the recovery."""
+    freezer.move_to(NOON)
+    calls = Calls(hass)
+    _register(hass, "binary_sensor.dongle")
+    attrs = {"device_class": "connectivity", "friendly_name": "Dongle Zigbee"}
+    hass.states.async_set("binary_sensor.dongle", "on", attrs)
+    await _setup(hass)
+    _label(hass, "binary_sensor.dongle")
+    await hass.async_block_till_done()
+
+    hass.states.async_set("binary_sensor.dongle", "off", attrs)
+    await hass.async_block_till_done()
+    freezer.tick(timedelta(seconds=30))
+    hass.states.async_set("binary_sensor.dongle", "on", attrs)
+    await hass.async_block_till_done()
+    freezer.tick(timedelta(minutes=3))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert calls.telegram == []
+
+    hass.states.async_set("binary_sensor.dongle", "off", attrs)
+    await hass.async_block_till_done()
+    freezer.tick(timedelta(minutes=2, seconds=1))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    hass.states.async_set("binary_sensor.dongle", "on", attrs)
+    await hass.async_block_till_done()
+    assert calls.telegram_messages() == [
+        "🔔 Connessione persa: Dongle Zigbee.",
+        "🔔 Connessione ripristinata: Dongle Zigbee.",
+    ]
+
+
+async def test_binary_battery_and_problem(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    """Binary battery and problem sensors get their own wording."""
+    freezer.move_to(NOON)
+    calls = Calls(hass)
+    _register(hass, "binary_sensor.cam_battery")
+    _register(hass, "binary_sensor.tagliando")
+    battery = {"device_class": "battery", "friendly_name": "Blink Atrio Battery"}
+    problem = {"device_class": "problem", "friendly_name": "Tagliando"}
+    hass.states.async_set("binary_sensor.cam_battery", "off", battery)
+    hass.states.async_set("binary_sensor.tagliando", "off", problem)
+    await _setup(hass)
+    _label(hass, "binary_sensor.cam_battery")
+    _label(hass, "binary_sensor.tagliando")
+    await hass.async_block_till_done()
+    hass.states.async_set("binary_sensor.cam_battery", "on", battery)
+    hass.states.async_set("binary_sensor.tagliando", "on", problem)
+    await hass.async_block_till_done()
+    assert sorted(calls.telegram_messages()) == [
+        "🔔 Batteria scarica: Blink Atrio Battery.",
+        "🔔 Problema segnalato: Tagliando.",
+    ]
