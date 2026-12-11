@@ -1,0 +1,159 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Footman: channels",
+        "description": "Where Footman delivers its messages.",
+        "data": {
+          "language": "Message language",
+          "telegram_targets": "Telegram recipients (bot notify entities)",
+          "alexa_targets": "Echo devices for announcements",
+          "alexa_dnd_start": "Alexa do not disturb: start",
+          "alexa_dnd_end": "Alexa do not disturb: end"
+        },
+        "data_description": {
+          "telegram_targets": "Telegram always receives notifications, also at night.",
+          "alexa_targets": "Works with Alexa Media Player (recommended) or the Alexa Devices integration.",
+          "alexa_dnd_start": "During this window the Echo devices stay silent, except for critical notifications."
+        }
+      },
+      "rules": {
+        "title": "Footman: rules",
+        "description": "Footman watches entities with the chosen label and writes the message by itself based on the entity type.",
+        "data": {
+          "label": "Label of the entities to watch",
+          "critical_label": "Label of critical entities",
+          "open_minutes": "Notify when a door or window stays open for",
+          "battery_threshold": "Low battery threshold",
+          "notify_unavailable": "Notify when an entity stops responding",
+          "unavailable_minutes": "After how many minutes",
+          "cooldown_minutes": "Minimum time between two identical alerts"
+        },
+        "data_description": {
+          "label": "Add this label to the entities you want notifications for. Footman creates it if missing.",
+          "critical_label": "Entities with this label send critical notifications: they reach the Echo devices during do not disturb too."
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "Footman is already configured.",
+      "single_instance_allowed": "Footman is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Footman: channels",
+        "description": "Where Footman delivers its messages.",
+        "data": {
+          "language": "Message language",
+          "telegram_targets": "Telegram recipients (bot notify entities)",
+          "alexa_targets": "Echo devices for announcements",
+          "alexa_dnd_start": "Alexa do not disturb: start",
+          "alexa_dnd_end": "Alexa do not disturb: end"
+        },
+        "data_description": {
+          "telegram_targets": "Telegram always receives notifications, also at night.",
+          "alexa_targets": "Works with Alexa Media Player (recommended) or the Alexa Devices integration.",
+          "alexa_dnd_start": "During this window the Echo devices stay silent, except for critical notifications."
+        }
+      },
+      "rules": {
+        "title": "Footman: rules",
+        "description": "Footman watches entities with the chosen label and writes the message by itself based on the entity type.",
+        "data": {
+          "label": "Label of the entities to watch",
+          "critical_label": "Label of critical entities",
+          "open_minutes": "Notify when a door or window stays open for",
+          "battery_threshold": "Low battery threshold",
+          "notify_unavailable": "Notify when an entity stops responding",
+          "unavailable_minutes": "After how many minutes",
+          "cooldown_minutes": "Minimum time between two identical alerts"
+        },
+        "data_description": {
+          "label": "Add this label to the entities you want notifications for. Footman creates it if missing.",
+          "critical_label": "Entities with this label send critical notifications: they reach the Echo devices during do not disturb too."
+        }
+      }
+    }
+  },
+  "selector": {
+    "language": {
+      "options": {
+        "it": "Italiano",
+        "en": "English"
+      }
+    },
+    "priority": {
+      "options": {
+        "normal": "Normal",
+        "critical": "Critical"
+      }
+    },
+    "channel": {
+      "options": {
+        "telegram": "Telegram",
+        "alexa": "Alexa"
+      }
+    }
+  },
+  "entity": {
+    "switch": {
+      "telegram": {
+        "name": "Telegram"
+      },
+      "alexa": {
+        "name": "Alexa"
+      },
+      "alexa_dnd": {
+        "name": "Alexa do not disturb"
+      }
+    },
+    "sensor": {
+      "last_notification": {
+        "name": "Last notification"
+      },
+      "notifications_today": {
+        "name": "Notifications today",
+        "unit_of_measurement": "notifications"
+      },
+      "watched_entities": {
+        "name": "Watched entities",
+        "unit_of_measurement": "entities"
+      }
+    }
+  },
+  "services": {
+    "send": {
+      "name": "Send notification",
+      "description": "Send a free-text message through Footman, honouring priority and do not disturb.",
+      "fields": {
+        "message": {
+          "name": "Message",
+          "description": "Text to send."
+        },
+        "title": {
+          "name": "Title",
+          "description": "Optional title (Telegram only)."
+        },
+        "priority": {
+          "name": "Priority",
+          "description": "Critical messages reach the Echo devices during do not disturb too."
+        },
+        "channels": {
+          "name": "Channels",
+          "description": "Leave empty to use every enabled channel."
+        }
+      }
+    },
+    "test": {
+      "name": "Test notification",
+      "description": "Send a test notification on every enabled channel."
+    }
+  },
+  "exceptions": {
+    "not_loaded": {
+      "message": "Footman is not configured or not loaded."
+    }
+  }
+}

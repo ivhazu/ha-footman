@@ -1,0 +1,28 @@
+send:
+  fields:
+    message:
+      required: true
+      example: "Il cancello è aperto"
+      selector:
+        text:
+          multiline: true
+    title:
+      selector:
+        text:
+    priority:
+      default: normal
+      selector:
+        select:
+          options:
+            - normal
+            - critical
+          translation_key: priority
+    channels:
+      selector:
+        select:
+          multiple: true
+          options:
+            - telegram
+            - alexa
+          translation_key: channel
+test:

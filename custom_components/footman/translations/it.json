@@ -1,0 +1,159 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Footman: canali",
+        "description": "Dove Footman consegna i messaggi.",
+        "data": {
+          "language": "Lingua dei messaggi",
+          "telegram_targets": "Destinatari Telegram (entità notify del bot)",
+          "alexa_targets": "Echo per gli annunci",
+          "alexa_dnd_start": "Non disturbare Alexa: inizio",
+          "alexa_dnd_end": "Non disturbare Alexa: fine"
+        },
+        "data_description": {
+          "telegram_targets": "Su Telegram le notifiche arrivano sempre, anche di notte.",
+          "alexa_targets": "Funziona con Alexa Media Player (consigliato) o con l'integrazione Alexa Devices.",
+          "alexa_dnd_start": "Nella fascia gli Echo restano in silenzio, tranne che per le notifiche critiche."
+        }
+      },
+      "rules": {
+        "title": "Footman: regole",
+        "description": "Footman sorveglia le entità con l'etichetta scelta e scrive il messaggio da solo in base al tipo di entità.",
+        "data": {
+          "label": "Etichetta delle entità da sorvegliare",
+          "critical_label": "Etichetta delle entità critiche",
+          "open_minutes": "Avvisa se una porta o finestra resta aperta per",
+          "battery_threshold": "Soglia di batteria bassa",
+          "notify_unavailable": "Avvisa se un'entità non risponde",
+          "unavailable_minutes": "Dopo quanti minuti di assenza",
+          "cooldown_minutes": "Intervallo minimo tra due avvisi uguali"
+        },
+        "data_description": {
+          "label": "Aggiungi questa etichetta alle entità per cui vuoi le notifiche. Footman la crea se non esiste.",
+          "critical_label": "Le entità con questa etichetta mandano notifiche critiche: arrivano anche sugli Echo durante il non disturbare."
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "Footman è già configurato.",
+      "single_instance_allowed": "Footman è già configurato."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Footman: canali",
+        "description": "Dove Footman consegna i messaggi.",
+        "data": {
+          "language": "Lingua dei messaggi",
+          "telegram_targets": "Destinatari Telegram (entità notify del bot)",
+          "alexa_targets": "Echo per gli annunci",
+          "alexa_dnd_start": "Non disturbare Alexa: inizio",
+          "alexa_dnd_end": "Non disturbare Alexa: fine"
+        },
+        "data_description": {
+          "telegram_targets": "Su Telegram le notifiche arrivano sempre, anche di notte.",
+          "alexa_targets": "Funziona con Alexa Media Player (consigliato) o con l'integrazione Alexa Devices.",
+          "alexa_dnd_start": "Nella fascia gli Echo restano in silenzio, tranne che per le notifiche critiche."
+        }
+      },
+      "rules": {
+        "title": "Footman: regole",
+        "description": "Footman sorveglia le entità con l'etichetta scelta e scrive il messaggio da solo in base al tipo di entità.",
+        "data": {
+          "label": "Etichetta delle entità da sorvegliare",
+          "critical_label": "Etichetta delle entità critiche",
+          "open_minutes": "Avvisa se una porta o finestra resta aperta per",
+          "battery_threshold": "Soglia di batteria bassa",
+          "notify_unavailable": "Avvisa se un'entità non risponde",
+          "unavailable_minutes": "Dopo quanti minuti di assenza",
+          "cooldown_minutes": "Intervallo minimo tra due avvisi uguali"
+        },
+        "data_description": {
+          "label": "Aggiungi questa etichetta alle entità per cui vuoi le notifiche. Footman la crea se non esiste.",
+          "critical_label": "Le entità con questa etichetta mandano notifiche critiche: arrivano anche sugli Echo durante il non disturbare."
+        }
+      }
+    }
+  },
+  "selector": {
+    "language": {
+      "options": {
+        "it": "Italiano",
+        "en": "English"
+      }
+    },
+    "priority": {
+      "options": {
+        "normal": "Normale",
+        "critical": "Critica"
+      }
+    },
+    "channel": {
+      "options": {
+        "telegram": "Telegram",
+        "alexa": "Alexa"
+      }
+    }
+  },
+  "entity": {
+    "switch": {
+      "telegram": {
+        "name": "Telegram"
+      },
+      "alexa": {
+        "name": "Alexa"
+      },
+      "alexa_dnd": {
+        "name": "Non disturbare Alexa"
+      }
+    },
+    "sensor": {
+      "last_notification": {
+        "name": "Ultima notifica"
+      },
+      "notifications_today": {
+        "name": "Notifiche di oggi",
+        "unit_of_measurement": "notifiche"
+      },
+      "watched_entities": {
+        "name": "Entità sorvegliate",
+        "unit_of_measurement": "entità"
+      }
+    }
+  },
+  "services": {
+    "send": {
+      "name": "Invia notifica",
+      "description": "Invia un messaggio libero tramite Footman, rispettando priorità e non disturbare.",
+      "fields": {
+        "message": {
+          "name": "Messaggio",
+          "description": "Testo da inviare."
+        },
+        "title": {
+          "name": "Titolo",
+          "description": "Titolo facoltativo (solo Telegram)."
+        },
+        "priority": {
+          "name": "Priorità",
+          "description": "Le critiche arrivano sugli Echo anche durante il non disturbare."
+        },
+        "channels": {
+          "name": "Canali",
+          "description": "Lascia vuoto per usare tutti i canali attivi."
+        }
+      }
+    },
+    "test": {
+      "name": "Notifica di prova",
+      "description": "Invia una notifica di prova su tutti i canali attivi."
+    }
+  },
+  "exceptions": {
+    "not_loaded": {
+      "message": "Footman non è configurato o non è caricato."
+    }
+  }
+}

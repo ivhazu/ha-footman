@@ -1,0 +1,39 @@
+{
+  "opening_left_open": "{name} è aperta da {minutes} minuti.",
+  "opening_closed": "{name} è stata chiusa.",
+  "hazard_on": {
+    "moisture": "Perdita d'acqua rilevata: {name}!",
+    "smoke": "Fumo rilevato: {name}!",
+    "gas": "Gas rilevato: {name}!",
+    "carbon_monoxide": "Monossido di carbonio rilevato: {name}!",
+    "heat": "Temperatura anomala rilevata: {name}!",
+    "tamper": "Manomissione rilevata: {name}!",
+    "default": "Allarme da {name}!"
+  },
+  "hazard_off": "{name}: situazione rientrata.",
+  "running_finished": "Ciclo terminato: {name}.",
+  "toggle_on": "{name}: acceso.",
+  "toggle_off": "{name}: spento.",
+  "person_home": "{name} è a casa.",
+  "person_away": "{name} ha lasciato casa.",
+  "battery_low": "Batteria bassa: {name} al {value}%.",
+  "unavailable": "{name} non risponde da {minutes} minuti.",
+  "available_again": "{name} è di nuovo raggiungibile.",
+  "alarm_triggered": "Allarme in corso: {name}!",
+  "alarm_state": "{name}: {state}.",
+  "alarm_states": {
+    "disarmed": "disinserito",
+    "armed_home": "inserito (in casa)",
+    "armed_away": "inserito (fuori casa)",
+    "armed_night": "inserito (notte)",
+    "armed_vacation": "inserito (vacanza)",
+    "armed_custom_bypass": "inserito (personalizzato)",
+    "arming": "in inserimento",
+    "disarming": "in disinserimento",
+    "pending": "in attesa"
+  },
+  "doorbell": "Hanno suonato: {name}.",
+  "event": "{name}: {event_type}.",
+  "state_changed": "{name}: {state}.",
+  "test": "Footman è al vostro servizio. Questa è una notifica di prova."
+}

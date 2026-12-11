@@ -1,0 +1,39 @@
+{
+  "opening_left_open": "{name} has been open for {minutes} minutes.",
+  "opening_closed": "{name} has been closed.",
+  "hazard_on": {
+    "moisture": "Water leak detected: {name}!",
+    "smoke": "Smoke detected: {name}!",
+    "gas": "Gas detected: {name}!",
+    "carbon_monoxide": "Carbon monoxide detected: {name}!",
+    "heat": "Abnormal temperature detected: {name}!",
+    "tamper": "Tampering detected: {name}!",
+    "default": "Alarm from {name}!"
+  },
+  "hazard_off": "{name}: back to normal.",
+  "running_finished": "Cycle finished: {name}.",
+  "toggle_on": "{name}: on.",
+  "toggle_off": "{name}: off.",
+  "person_home": "{name} is home.",
+  "person_away": "{name} has left home.",
+  "battery_low": "Low battery: {name} at {value}%.",
+  "unavailable": "{name} has not responded for {minutes} minutes.",
+  "available_again": "{name} is reachable again.",
+  "alarm_triggered": "Alarm triggered: {name}!",
+  "alarm_state": "{name}: {state}.",
+  "alarm_states": {
+    "disarmed": "disarmed",
+    "armed_home": "armed (home)",
+    "armed_away": "armed (away)",
+    "armed_night": "armed (night)",
+    "armed_vacation": "armed (vacation)",
+    "armed_custom_bypass": "armed (custom)",
+    "arming": "arming",
+    "disarming": "disarming",
+    "pending": "pending"
+  },
+  "doorbell": "Someone rang: {name}.",
+  "event": "{name}: {event_type}.",
+  "state_changed": "{name}: {state}.",
+  "test": "Footman at your service. This is a test notification."
+}
