@@ -27,6 +27,7 @@ from .const import (
     MOTION_CLASSES,
     OPENING_CLASSES,
     RUNNING_CLASSES,
+    RUNNING_DEBOUNCE_SECONDS,
     TOGGLE_DOMAINS,
     UNAVAILABLE_STATES,
     Priority,
@@ -122,6 +123,7 @@ class EntityWatch:
         self._open_timer: CALLBACK_TYPE | None = None
         self._unavailable_timer: CALLBACK_TYPE | None = None
         self._disconnect_timer: CALLBACK_TYPE | None = None
+        self._finished_timer: CALLBACK_TYPE | None = None
         self._disconnect_notified = False
         self._open_notified = False
         self._unavailable_notified = False
@@ -148,7 +150,12 @@ class EntityWatch:
     @callback
     def cancel(self) -> None:
         """Cancel pending timers."""
-        for attr in ("_open_timer", "_unavailable_timer", "_disconnect_timer"):
+        for attr in (
+            "_open_timer",
+            "_unavailable_timer",
+            "_disconnect_timer",
+            "_finished_timer",
+        ):
             if (unsub := getattr(self, attr)) is not None:
                 unsub()
                 setattr(self, attr, None)
@@ -272,11 +279,31 @@ class EntityWatch:
             self._send(self._composer.text("hazard_off", name=name), "hazard_off")
 
     def _on_running(self, old: State, new: State) -> None:
-        if old.state == "on" and new.state == "off":
-            self._send(
-                self._composer.text("running_finished", name=self._name(new)),
-                "finished",
+        if old.state == new.state:
+            return
+        if new.state == "on":
+            # Back on within the debounce window: it was a glitch, not the end.
+            if self._finished_timer:
+                self._finished_timer()
+                self._finished_timer = None
+            return
+        if old.state == "on" and new.state == "off" and self._finished_timer is None:
+            self._finished_timer = async_call_later(
+                self.hass,
+                timedelta(seconds=RUNNING_DEBOUNCE_SECONDS),
+                self._finished_elapsed,
             )
+
+    @callback
+    def _finished_elapsed(self, _now: object) -> None:
+        self._finished_timer = None
+        state = self.hass.states.get(self.entity_id)
+        if state is None or state.state != "off":
+            return
+        self._send(
+            self._composer.text("running_finished", name=self._name(state)),
+            "finished",
+        )
 
     def _on_connectivity(self, old: State, new: State) -> None:
         if old.state == new.state:

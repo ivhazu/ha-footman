@@ -234,6 +234,10 @@ async def test_dnd_silences_alexa_not_telegram(
 
     hass.states.async_set("binary_sensor.lavatrice_in_funzione", "off", attrs)
     await hass.async_block_till_done()
+    assert calls.telegram == []
+    freezer.tick(timedelta(seconds=61))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
     assert calls.telegram_messages() == ["🔔 Ciclo terminato: Lavatrice in funzione."]
     assert calls.alexa == []
 
@@ -472,3 +476,25 @@ async def test_binary_battery_and_problem(
         "🔔 Batteria scarica: Blink Atrio Battery.",
         "🔔 Problema segnalato: Tagliando.",
     ]
+
+
+async def test_running_glitch_at_start(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    """on -> off -> on within seconds at start is not a finished cycle."""
+    freezer.move_to(NOON)
+    calls = Calls(hass)
+    _register(hass, "binary_sensor.lavastoviglie_in_esecuzione")
+    attrs = {"device_class": "running", "friendly_name": "Lavastoviglie"}
+    hass.states.async_set("binary_sensor.lavastoviglie_in_esecuzione", "off", attrs)
+    await _setup(hass)
+    _label(hass, "binary_sensor.lavastoviglie_in_esecuzione")
+    await hass.async_block_till_done()
+    for state in ("on", "off", "on"):
+        freezer.tick(timedelta(seconds=1))
+        hass.states.async_set("binary_sensor.lavastoviglie_in_esecuzione", state, attrs)
+        await hass.async_block_till_done()
+    freezer.tick(timedelta(minutes=5))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert calls.telegram == []

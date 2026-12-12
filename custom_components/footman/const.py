@@ -70,6 +70,9 @@ HAZARD_CLASSES: Final = frozenset(
 )
 RUNNING_CLASSES: Final = frozenset({"running"})
 MOTION_CLASSES: Final = frozenset({"motion", "occupancy", "presence", "vibration"})
+# An appliance must stay off this long before its cycle counts as finished
+# (some integrations flip running on/off/on within a second at start).
+RUNNING_DEBOUNCE_SECONDS: Final = 60
 # A connection must stay down this long before it is reported (avoids flapping).
 CONNECTIVITY_GRACE_MINUTES: Final = 2
 TOGGLE_DOMAINS: Final = frozenset({"switch", "light", "fan", "input_boolean", "siren"})
