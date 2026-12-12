@@ -238,7 +238,7 @@ async def test_dnd_silences_alexa_not_telegram(
     freezer.tick(timedelta(seconds=61))
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
-    assert calls.telegram_messages() == ["🔔 Ciclo terminato: Lavatrice in funzione."]
+    assert calls.telegram_messages() == ["🔔 Ciclo terminato: Lavatrice."]
     assert calls.alexa == []
 
 
@@ -498,3 +498,57 @@ async def test_running_glitch_at_start(
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
     assert calls.telegram == []
+
+
+async def test_appliance_uses_device_name(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    """The message names the device, not the running sensor."""
+    from homeassistant.helpers import device_registry as dr
+    from pytest_homeassistant_custom_component.common import MockConfigEntry as MCE
+
+    freezer.move_to(NOON)
+    calls = Calls(hass)
+    owner = MCE(domain="test")
+    owner.add_to_hass(hass)
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=owner.entry_id,
+        identifiers={("test", "dw")},
+        name="Lavastoviglie",
+    )
+    er.async_get(hass).async_get_or_create(
+        "binary_sensor",
+        "test",
+        "dw_running",
+        suggested_object_id="lavastoviglie_in_esecuzione",
+        device_id=device.id,
+    )
+    attrs = {"device_class": "running", "friendly_name": "Lavastoviglie In esecuzione"}
+    hass.states.async_set("binary_sensor.lavastoviglie_in_esecuzione", "on", attrs)
+    await _setup(hass)
+    _label(hass, "binary_sensor.lavastoviglie_in_esecuzione")
+    await hass.async_block_till_done()
+    hass.states.async_set("binary_sensor.lavastoviglie_in_esecuzione", "off", attrs)
+    await hass.async_block_till_done()
+    freezer.tick(timedelta(seconds=61))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert calls.telegram_messages() == ["🔔 Ciclo terminato: Lavastoviglie."]
+
+
+async def test_alarm_skips_transitional_states(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    """Arming is not reported, the final state is."""
+    freezer.move_to(NOON)
+    calls = Calls(hass)
+    _register(hass, "alarm_control_panel.casa")
+    attrs = {"friendly_name": "Allarme"}
+    hass.states.async_set("alarm_control_panel.casa", "disarmed", attrs)
+    await _setup(hass)
+    _label(hass, "alarm_control_panel.casa")
+    await hass.async_block_till_done()
+    for state in ("arming", "armed_away"):
+        hass.states.async_set("alarm_control_panel.casa", state, attrs)
+        await hass.async_block_till_done()
+    assert calls.telegram_messages() == ["🔔 Allarme: inserito (fuori casa)."]

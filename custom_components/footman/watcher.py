@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 from enum import StrEnum
 import logging
+import re
 
 from homeassistant.core import (
     CALLBACK_TYPE,
@@ -16,7 +17,11 @@ from homeassistant.core import (
     State,
     callback,
 )
-from homeassistant.helpers import entity_registry as er, label_registry as lr
+from homeassistant.helpers import (
+    device_registry as dr,
+    entity_registry as er,
+    label_registry as lr,
+)
 from homeassistant.helpers.event import async_call_later, async_track_state_change_event
 
 from .composer import Composer
@@ -99,6 +104,30 @@ class WatchSettings:
     battery_threshold: int
     notify_unavailable: bool
     unavailable_minutes: int
+
+
+# Words that describe the "running" sensor itself rather than the appliance.
+_RUNNING_SUFFIX_RE = re.compile(
+    r"\s*[-–:]?\s*(in funzione|in esecuzione|in corso|running|in operation)\s*$",
+    re.IGNORECASE,
+)
+# Passing states of an alarm panel: only the final state is reported.
+ALARM_TRANSITIONAL = frozenset({"arming", "disarming", "pending"})
+
+
+def appliance_name(hass: HomeAssistant, state: State) -> str:
+    """Name of the appliance behind a running sensor.
+
+    Prefer the device name ("Lavastoviglie") over the entity's full name
+    ("Lavastoviglie In esecuzione"); otherwise drop the running wording.
+    """
+    entry = er.async_get(hass).async_get(state.entity_id)
+    if entry and entry.device_id:
+        device = dr.async_get(hass).async_get(entry.device_id)
+        if device and (device.name_by_user or device.name):
+            return device.name_by_user or device.name  # type: ignore[return-value]
+    name = state.name or state.entity_id
+    return _RUNNING_SUFFIX_RE.sub("", name) or name
 
 
 class EntityWatch:
@@ -301,7 +330,9 @@ class EntityWatch:
         if state is None or state.state != "off":
             return
         self._send(
-            self._composer.text("running_finished", name=self._name(state)),
+            self._composer.text(
+                "running_finished", name=appliance_name(self.hass, state)
+            ),
             "finished",
         )
 
@@ -399,6 +430,8 @@ class EntityWatch:
                 "triggered",
                 Priority.CRITICAL,
             )
+            return
+        if new.state in ALARM_TRANSITIONAL:
             return
         self._send(
             self._composer.text(
