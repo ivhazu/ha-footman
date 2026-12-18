@@ -38,7 +38,6 @@ from .const import (
     UNAVAILABLE_STATES,
     Priority,
 )
-from .details import start_details
 from .models import Notification
 
 _LOGGER = logging.getLogger(__name__)
@@ -353,12 +352,9 @@ class EntityWatch:
         if state is None or state.state != "on":
             return
         self._start_announced = True
-        details = start_details(self.hass, self.entity_id, self._composer)
         self._send(
             self._composer.text(
-                "running_started",
-                name=appliance_name(self.hass, state),
-                details=f" — {' · '.join(details)}" if details else "",
+                "running_started", name=appliance_name(self.hass, state)
             ),
             "started",
         )

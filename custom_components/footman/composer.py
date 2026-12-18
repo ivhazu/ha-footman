@@ -48,14 +48,6 @@ class Composer:
             phrase = phrase.get(sub_key or "default") or phrase.get("default", key)
         return str(phrase).format_map(_SafeDict(values))
 
-    def value_label(self, value: str) -> str:
-        """Human label for a raw option value (program codes, oven modes)."""
-        labels: dict[str, str] = self._phrases.get("values", {})
-        if value in labels:
-            return labels[value]
-        # Raw identifiers such as "eco_50" become "Eco 50".
-        return value.replace("_", " ").strip().capitalize()
-
     def alarm_state(self, state: str) -> str:
         """Return the localized label of an alarm panel state."""
         states: dict[str, str] = self._phrases.get("alarm_states", {})

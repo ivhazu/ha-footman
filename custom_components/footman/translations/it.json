@@ -33,7 +33,7 @@
         "data_description": {
           "label": "Aggiungi questa etichetta alle entità per cui vuoi le notifiche. Footman la crea se non esiste.",
           "critical_label": "Le entità con questa etichetta mandano notifiche critiche: arrivano anche sugli Echo durante il non disturbare.",
-          "notify_appliance_start": "Con programma, temperatura, durata o fine prevista, se il dispositivo li fornisce."
+          "notify_appliance_start": "Oltre al messaggio di fine ciclo, uno quando l'elettrodomestico parte."
         }
       }
     },
@@ -76,7 +76,7 @@
         "data_description": {
           "label": "Aggiungi questa etichetta alle entità per cui vuoi le notifiche. Footman la crea se non esiste.",
           "critical_label": "Le entità con questa etichetta mandano notifiche critiche: arrivano anche sugli Echo durante il non disturbare.",
-          "notify_appliance_start": "Con programma, temperatura, durata o fine prevista, se il dispositivo li fornisce."
+          "notify_appliance_start": "Oltre al messaggio di fine ciclo, uno quando l'elettrodomestico parte."
         }
       }
     }

@@ -33,7 +33,7 @@
         "data_description": {
           "label": "Add this label to the entities you want notifications for. Footman creates it if missing.",
           "critical_label": "Entities with this label send critical notifications: they reach the Echo devices during do not disturb too.",
-          "notify_appliance_start": "With program, temperature, duration or estimated end, when the device reports them."
+          "notify_appliance_start": "Besides the cycle-finished message, one when the appliance starts."
         }
       }
     },
@@ -76,7 +76,7 @@
         "data_description": {
           "label": "Add this label to the entities you want notifications for. Footman creates it if missing.",
           "critical_label": "Entities with this label send critical notifications: they reach the Echo devices during do not disturb too.",
-          "notify_appliance_start": "With program, temperature, duration or estimated end, when the device reports them."
+          "notify_appliance_start": "Besides the cycle-finished message, one when the appliance starts."
         }
       }
     }

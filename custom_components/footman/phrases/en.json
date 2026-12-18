@@ -42,28 +42,5 @@
   "problem_on": "Problem reported: {name}.",
   "problem_off": "Problem solved: {name}.",
   "motion": "Motion detected: {name}.",
-  "running_started": "Started: {name}{details}.",
-  "detail_end": "ends around {time}",
-  "values": {
-    "82": "Auto",
-    "8a": "Eco",
-    "a7": "Intensive",
-    "85": "Delicate",
-    "0c": "Quick",
-    "01": "Pre-wash",
-    "8c": "Extra silent",
-    "0d": "Machine care",
-    "8e": "Plastics",
-    "8d": "Pots and pans",
-    "8f": "Baby care",
-    "13": "Glasses and cups",
-    "Upper Convection": "Convection",
-    "Lower Convection": "Convection",
-    "Upper Top Convection": "Top convection",
-    "Lower Bottom Convection": "Bottom convection",
-    "Lower Bottom": "Bottom heat",
-    "Upper Large Grill": "Large grill",
-    "Upper Autocook": "Autocook",
-    "Lower Autocook": "Autocook"
-  }
+  "running_started": "Started: {name}."
 }
