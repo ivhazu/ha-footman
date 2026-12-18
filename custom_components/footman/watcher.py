@@ -33,10 +33,12 @@ from .const import (
     OPENING_CLASSES,
     RUNNING_CLASSES,
     RUNNING_DEBOUNCE_SECONDS,
+    RUNNING_START_DELAY_SECONDS,
     TOGGLE_DOMAINS,
     UNAVAILABLE_STATES,
     Priority,
 )
+from .details import start_details
 from .models import Notification
 
 _LOGGER = logging.getLogger(__name__)
@@ -104,6 +106,7 @@ class WatchSettings:
     battery_threshold: int
     notify_unavailable: bool
     unavailable_minutes: int
+    notify_appliance_start: bool = False
 
 
 # Words that describe the "running" sensor itself rather than the appliance.
@@ -118,14 +121,16 @@ ALARM_TRANSITIONAL = frozenset({"arming", "disarming", "pending"})
 def appliance_name(hass: HomeAssistant, state: State) -> str:
     """Name of the appliance behind a running sensor.
 
-    Prefer the device name ("Lavastoviglie") over the entity's full name
-    ("Lavastoviglie In esecuzione"); otherwise drop the running wording.
+    Prefer the name the user gave the device ("Lavastoviglie") over the
+    entity's full name ("Lavastoviglie In esecuzione"); otherwise drop the
+    running wording. The integration's own device name is not used: it is
+    often a model code ("Samsung Dishwasher (DA_DW_TP1_21_COMMON)").
     """
     entry = er.async_get(hass).async_get(state.entity_id)
     if entry and entry.device_id:
         device = dr.async_get(hass).async_get(entry.device_id)
-        if device and (device.name_by_user or device.name):
-            return device.name_by_user or device.name  # type: ignore[return-value]
+        if device and device.name_by_user:
+            return device.name_by_user
     name = state.name or state.entity_id
     return _RUNNING_SUFFIX_RE.sub("", name) or name
 
@@ -153,6 +158,9 @@ class EntityWatch:
         self._unavailable_timer: CALLBACK_TYPE | None = None
         self._disconnect_timer: CALLBACK_TYPE | None = None
         self._finished_timer: CALLBACK_TYPE | None = None
+        self._started_timer: CALLBACK_TYPE | None = None
+        # The start of the current cycle was already announced.
+        self._start_announced = False
         self._disconnect_notified = False
         self._open_notified = False
         self._unavailable_notified = False
@@ -184,6 +192,7 @@ class EntityWatch:
             "_unavailable_timer",
             "_disconnect_timer",
             "_finished_timer",
+            "_started_timer",
         ):
             if (unsub := getattr(self, attr)) is not None:
                 unsub()
@@ -315,7 +324,21 @@ class EntityWatch:
             if self._finished_timer:
                 self._finished_timer()
                 self._finished_timer = None
+            if (
+                self._settings.notify_appliance_start
+                and not self._start_announced
+                and self._started_timer is None
+            ):
+                self._started_timer = async_call_later(
+                    self.hass,
+                    timedelta(seconds=RUNNING_START_DELAY_SECONDS),
+                    self._started_elapsed,
+                )
             return
+        if self._started_timer:
+            # Off again right after starting: not a real start (yet).
+            self._started_timer()
+            self._started_timer = None
         if old.state == "on" and new.state == "off" and self._finished_timer is None:
             self._finished_timer = async_call_later(
                 self.hass,
@@ -324,11 +347,29 @@ class EntityWatch:
             )
 
     @callback
+    def _started_elapsed(self, _now: object) -> None:
+        self._started_timer = None
+        state = self.hass.states.get(self.entity_id)
+        if state is None or state.state != "on":
+            return
+        self._start_announced = True
+        details = start_details(self.hass, self.entity_id, self._composer)
+        self._send(
+            self._composer.text(
+                "running_started",
+                name=appliance_name(self.hass, state),
+                details=f" — {' · '.join(details)}" if details else "",
+            ),
+            "started",
+        )
+
+    @callback
     def _finished_elapsed(self, _now: object) -> None:
         self._finished_timer = None
         state = self.hass.states.get(self.entity_id)
         if state is None or state.state != "off":
             return
+        self._start_announced = False
         self._send(
             self._composer.text(
                 "running_finished", name=appliance_name(self.hass, state)

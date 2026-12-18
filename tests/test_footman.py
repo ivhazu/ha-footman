@@ -552,3 +552,142 @@ async def test_alarm_skips_transitional_states(
         hass.states.async_set("alarm_control_panel.casa", state, attrs)
         await hass.async_block_till_done()
     assert calls.telegram_messages() == ["🔔 Allarme: inserito (fuori casa)."]
+
+
+def _appliance(hass: HomeAssistant, key: str, device_name: str, user_name: str):
+    """A device with a model-code name and a user name; returns a helper to add entities."""
+    from homeassistant.helpers import device_registry as dr
+    from pytest_homeassistant_custom_component.common import MockConfigEntry as MCE
+
+    owner = MCE(domain="test")
+    owner.add_to_hass(hass)
+    registry = dr.async_get(hass)
+    device = registry.async_get_or_create(
+        config_entry_id=owner.entry_id, identifiers={("test", key)}, name=device_name
+    )
+    registry.async_update_device(device.id, name_by_user=user_name)
+
+    def add(entity_id: str, state: str, attrs: dict) -> None:
+        domain, object_id = entity_id.split(".")
+        er.async_get(hass).async_get_or_create(
+            domain,
+            "test",
+            f"{key}_{object_id}",
+            suggested_object_id=object_id,
+            device_id=device.id,
+        )
+        hass.states.async_set(entity_id, state, attrs)
+
+    return add
+
+
+async def _start_cycle(hass, freezer, entity_id, attrs, sequence=("on",)):
+    for state in sequence:
+        freezer.tick(timedelta(seconds=1))
+        hass.states.async_set(entity_id, state, attrs)
+        await hass.async_block_till_done()
+    freezer.tick(timedelta(seconds=31))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+
+
+async def test_oven_start_with_details(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    """The oven start names the mode, the temperature and the cooking time."""
+    freezer.move_to(NOON)
+    calls = Calls(hass)
+    add = _appliance(hass, "oven", "Samsung Oven (TP1X) Main oven", "Forno")
+    running = {"device_class": "running", "friendly_name": "Forno In esecuzione"}
+    add("binary_sensor.forno_in_esecuzione", "off", running)
+    add(
+        "select.forno_modalita_di_cottura",
+        "Upper Convection",
+        {"options": ["no_operation", "Upper Convection"]},
+    )
+    add(
+        "number.forno_valore_impostato",
+        "180",
+        {"device_class": "temperature", "unit_of_measurement": "°C"},
+    )
+    add("number.forno_tempo_di_cottura", "45", {"unit_of_measurement": "min"})
+    add("sensor.forno_temperatura", "25", {"device_class": "temperature"})
+    await _setup(hass, notify_appliance_start=True)
+    _label(hass, "binary_sensor.forno_in_esecuzione")
+    await hass.async_block_till_done()
+
+    await _start_cycle(hass, freezer, "binary_sensor.forno_in_esecuzione", running)
+    assert calls.telegram_messages() == [
+        "🔔 Avvio: Forno — Ventilato · 180 °C · 45 min."
+    ]
+
+
+async def test_dishwasher_start_glitch_and_end_time(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    """The start glitch is ignored, the start is announced once, then the end."""
+    freezer.move_to(NOON)
+    calls = Calls(hass)
+    add = _appliance(hass, "dw", "Samsung Dishwasher (DA_DW)", "Lavastoviglie")
+    running = {
+        "device_class": "running",
+        "friendly_name": "Lavastoviglie In esecuzione",
+    }
+    add("binary_sensor.lavastoviglie_in_esecuzione", "off", running)
+    add("select.lavastoviglie_ciclo", "8a", {"options": ["82", "8a"]})
+    add("number.lavastoviglie_ritardo_di_avvio", "0.0", {"device_class": "duration"})
+    add(
+        "sensor.lavastoviglie_fine_stimata",
+        "2026-12-11T13:36:00+00:00",
+        {"device_class": "timestamp"},
+    )
+    add(
+        "sensor.lavastoviglie_tempo_di_completamento",
+        "156",
+        {"device_class": "duration", "unit_of_measurement": "min"},
+    )
+    await _setup(hass, notify_appliance_start=True)
+    _label(hass, "binary_sensor.lavastoviglie_in_esecuzione")
+    await hass.async_block_till_done()
+
+    await _start_cycle(
+        hass,
+        freezer,
+        "binary_sensor.lavastoviglie_in_esecuzione",
+        running,
+        sequence=("on", "off", "on"),
+    )
+    assert calls.telegram_messages() == [
+        "🔔 Avvio: Lavastoviglie — Eco · fine prevista alle 14:36."
+    ]
+
+    # A brief flicker in the middle of the cycle announces nothing.
+    await _start_cycle(
+        hass,
+        freezer,
+        "binary_sensor.lavastoviglie_in_esecuzione",
+        running,
+        sequence=("off", "on"),
+    )
+    hass.states.async_set("binary_sensor.lavastoviglie_in_esecuzione", "off", running)
+    await hass.async_block_till_done()
+    freezer.tick(timedelta(seconds=61))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert calls.telegram_messages()[1:] == ["🔔 Ciclo terminato: Lavastoviglie."]
+
+
+async def test_start_notice_is_off_by_default(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    """Without the option, starting an appliance says nothing."""
+    freezer.move_to(NOON)
+    calls = Calls(hass)
+    _register(hass, "binary_sensor.lavatrice_in_funzione")
+    attrs = {"device_class": "running", "friendly_name": "Lavatrice in funzione"}
+    hass.states.async_set("binary_sensor.lavatrice_in_funzione", "off", attrs)
+    await _setup(hass)
+    _label(hass, "binary_sensor.lavatrice_in_funzione")
+    await hass.async_block_till_done()
+    await _start_cycle(hass, freezer, "binary_sensor.lavatrice_in_funzione", attrs)
+    assert calls.telegram == []

@@ -35,7 +35,7 @@ Footman is your household's footman: it keeps an eye on the entities you choose 
 |---|---|---|
 | Door, window, garage door (`binary_sensor` door/window/garage_door/opening) | open longer than N minutes, then when closed | *Front door has been open for 10 minutes.* |
 | Water leak, smoke, gas, CO, tamper | as soon as it trips (**always critical**) and when it clears | *Water leak detected: Sink sensor!* |
-| Appliance "running" (`binary_sensor` running) | goes from on to off | *Cycle finished: Washing machine.* |
+| Appliance "running" (`binary_sensor` running) | goes from on to off (stays off for 1 minute); optionally also when it starts, with program, temperature and end time read from the same device | *Cycle finished: Washing machine.*<br>*Started: Oven — Convection · 180 °C · 45 min.* |
 | Connectivity (`binary_sensor` connectivity) | down for more than 2 minutes, then when back | *Connection lost: Zigbee dongle.* |
 | Battery as `binary_sensor` | goes low | *Battery low: Hallway camera.* |
 | Problem (`binary_sensor` problem) | reported / solved | *Problem reported: Service due.* |

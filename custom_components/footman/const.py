@@ -21,6 +21,7 @@ CONF_BATTERY_THRESHOLD: Final = "battery_threshold"
 CONF_UNAVAILABLE_MINUTES: Final = "unavailable_minutes"
 CONF_NOTIFY_UNAVAILABLE: Final = "notify_unavailable"
 CONF_COOLDOWN_MINUTES: Final = "cooldown_minutes"
+CONF_NOTIFY_APPLIANCE_START: Final = "notify_appliance_start"
 
 DEFAULT_LANGUAGE: Final = "it"
 DEFAULT_LABEL: Final = "footman"
@@ -73,6 +74,9 @@ MOTION_CLASSES: Final = frozenset({"motion", "occupancy", "presence", "vibration
 # An appliance must stay off this long before its cycle counts as finished
 # (some integrations flip running on/off/on within a second at start).
 RUNNING_DEBOUNCE_SECONDS: Final = 60
+# Wait after an appliance starts, so the glitch at start passes and the
+# program, temperature and end time are already reported by the device.
+RUNNING_START_DELAY_SECONDS: Final = 30
 # A connection must stay down this long before it is reported (avoids flapping).
 CONNECTIVITY_GRACE_MINUTES: Final = 2
 TOGGLE_DOMAINS: Final = frozenset({"switch", "light", "fan", "input_boolean", "siren"})

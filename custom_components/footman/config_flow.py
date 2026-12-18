@@ -23,6 +23,7 @@ from .const import (
     CONF_CRITICAL_LABEL,
     CONF_LABEL,
     CONF_LANGUAGE,
+    CONF_NOTIFY_APPLIANCE_START,
     CONF_NOTIFY_UNAVAILABLE,
     CONF_OPEN_MINUTES,
     CONF_TELEGRAM_TARGETS,
@@ -113,6 +114,10 @@ def _rules_schema(values: dict[str, Any]) -> vol.Schema:
                     mode=selector.NumberSelectorMode.BOX,
                 )
             ),
+            vol.Required(
+                CONF_NOTIFY_APPLIANCE_START,
+                default=values.get(CONF_NOTIFY_APPLIANCE_START, False),
+            ): selector.BooleanSelector(),
             vol.Required(
                 CONF_NOTIFY_UNAVAILABLE,
                 default=values.get(CONF_NOTIFY_UNAVAILABLE, True),
