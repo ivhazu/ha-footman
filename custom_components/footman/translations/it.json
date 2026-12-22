@@ -18,11 +18,9 @@
         }
       },
       "rules": {
-        "title": "Footman: regole",
-        "description": "Footman sorveglia le entità con l'etichetta scelta e scrive il messaggio da solo in base al tipo di entità.",
+        "title": "Footman: valori predefiniti",
+        "description": "Le entità da sorvegliare si scelgono dal pannello Footman nel menu laterale. Questi valori valgono per le nuove regole e si possono cambiare per ogni entità.",
         "data": {
-          "label": "Etichetta delle entità da sorvegliare",
-          "critical_label": "Etichetta delle entità critiche",
           "open_minutes": "Avvisa se una porta o finestra resta aperta per",
           "battery_threshold": "Soglia di batteria bassa",
           "notify_unavailable": "Avvisa se un'entità non risponde",
@@ -31,8 +29,6 @@
           "notify_appliance_start": "Avvisa anche all'avvio degli elettrodomestici"
         },
         "data_description": {
-          "label": "Aggiungi questa etichetta alle entità per cui vuoi le notifiche. Footman la crea se non esiste.",
-          "critical_label": "Le entità con questa etichetta mandano notifiche critiche: arrivano anche sugli Echo durante il non disturbare.",
           "notify_appliance_start": "Oltre al messaggio di fine ciclo, uno quando l'elettrodomestico parte."
         }
       }
@@ -61,11 +57,9 @@
         }
       },
       "rules": {
-        "title": "Footman: regole",
-        "description": "Footman sorveglia le entità con l'etichetta scelta e scrive il messaggio da solo in base al tipo di entità.",
+        "title": "Footman: valori predefiniti",
+        "description": "Le entità da sorvegliare si scelgono dal pannello Footman nel menu laterale. Questi valori valgono per le nuove regole e si possono cambiare per ogni entità.",
         "data": {
-          "label": "Etichetta delle entità da sorvegliare",
-          "critical_label": "Etichetta delle entità critiche",
           "open_minutes": "Avvisa se una porta o finestra resta aperta per",
           "battery_threshold": "Soglia di batteria bassa",
           "notify_unavailable": "Avvisa se un'entità non risponde",
@@ -74,8 +68,6 @@
           "notify_appliance_start": "Avvisa anche all'avvio degli elettrodomestici"
         },
         "data_description": {
-          "label": "Aggiungi questa etichetta alle entità per cui vuoi le notifiche. Footman la crea se non esiste.",
-          "critical_label": "Le entità con questa etichetta mandano notifiche critiche: arrivano anche sugli Echo durante il non disturbare.",
           "notify_appliance_start": "Oltre al messaggio di fine ciclo, uno quando l'elettrodomestico parte."
         }
       }

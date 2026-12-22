@@ -18,11 +18,9 @@
         }
       },
       "rules": {
-        "title": "Footman: rules",
-        "description": "Footman watches entities with the chosen label and writes the message by itself based on the entity type.",
+        "title": "Footman: defaults",
+        "description": "Pick the entities to watch in the Footman panel in the sidebar. These values apply to new rules and can be changed for each entity.",
         "data": {
-          "label": "Label of the entities to watch",
-          "critical_label": "Label of critical entities",
           "open_minutes": "Notify when a door or window stays open for",
           "battery_threshold": "Low battery threshold",
           "notify_unavailable": "Notify when an entity stops responding",
@@ -31,8 +29,6 @@
           "notify_appliance_start": "Also notify when an appliance starts"
         },
         "data_description": {
-          "label": "Add this label to the entities you want notifications for. Footman creates it if missing.",
-          "critical_label": "Entities with this label send critical notifications: they reach the Echo devices during do not disturb too.",
           "notify_appliance_start": "Besides the cycle-finished message, one when the appliance starts."
         }
       }
@@ -61,11 +57,9 @@
         }
       },
       "rules": {
-        "title": "Footman: rules",
-        "description": "Footman watches entities with the chosen label and writes the message by itself based on the entity type.",
+        "title": "Footman: defaults",
+        "description": "Pick the entities to watch in the Footman panel in the sidebar. These values apply to new rules and can be changed for each entity.",
         "data": {
-          "label": "Label of the entities to watch",
-          "critical_label": "Label of critical entities",
           "open_minutes": "Notify when a door or window stays open for",
           "battery_threshold": "Low battery threshold",
           "notify_unavailable": "Notify when an entity stops responding",
@@ -74,8 +68,6 @@
           "notify_appliance_start": "Also notify when an appliance starts"
         },
         "data_description": {
-          "label": "Add this label to the entities you want notifications for. Footman creates it if missing.",
-          "critical_label": "Entities with this label send critical notifications: they reach the Echo devices during do not disturb too.",
           "notify_appliance_start": "Besides the cycle-finished message, one when the appliance starts."
         }
       }

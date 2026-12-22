@@ -28,8 +28,6 @@ from .const import (
     CONF_ALEXA_TARGETS,
     CONF_BATTERY_THRESHOLD,
     CONF_COOLDOWN_MINUTES,
-    CONF_CRITICAL_LABEL,
-    CONF_LABEL,
     CONF_LANGUAGE,
     CONF_NOTIFY_APPLIANCE_START,
     CONF_NOTIFY_UNAVAILABLE,
@@ -40,8 +38,6 @@ from .const import (
     DEFAULT_ALEXA_DND_START,
     DEFAULT_BATTERY_THRESHOLD,
     DEFAULT_COOLDOWN_MINUTES,
-    DEFAULT_CRITICAL_LABEL,
-    DEFAULT_LABEL,
     DEFAULT_LANGUAGE,
     DEFAULT_OPEN_MINUTES,
     DEFAULT_UNAVAILABLE_MINUTES,
@@ -52,8 +48,12 @@ from .const import (
     Priority,
 )
 from .models import Notification
+from .panel import async_register_panel, async_remove_panel
 from .router import Router
-from .watcher import Watcher, WatchSettings
+from .rules import Defaults
+from .store import FootmanStore
+from .watcher import Watcher
+from .websocket_api import async_register_commands
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -82,6 +82,7 @@ class FootmanData:
     router: Router
     watcher: Watcher
     composer: Composer
+    store: FootmanStore
 
 
 type FootmanConfigEntry = ConfigEntry[FootmanData]
@@ -128,6 +129,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
     hass.services.async_register(DOMAIN, SERVICE_SEND, _send, schema=SEND_SCHEMA)
     hass.services.async_register(DOMAIN, SERVICE_TEST, _test)
+    async_register_commands(hass)
     return True
 
 
@@ -150,33 +152,30 @@ async def async_setup_entry(hass: HomeAssistant, entry: FootmanConfigEntry) -> b
             minutes=conf.get(CONF_COOLDOWN_MINUTES, DEFAULT_COOLDOWN_MINUTES)
         ),
     )
-    watcher = Watcher(
-        hass,
-        conf.get(CONF_LABEL, DEFAULT_LABEL),
-        conf.get(CONF_CRITICAL_LABEL, DEFAULT_CRITICAL_LABEL),
-        WatchSettings(
-            open_minutes=conf.get(CONF_OPEN_MINUTES, DEFAULT_OPEN_MINUTES),
-            battery_threshold=conf.get(
-                CONF_BATTERY_THRESHOLD, DEFAULT_BATTERY_THRESHOLD
-            ),
-            notify_unavailable=conf.get(CONF_NOTIFY_UNAVAILABLE, True),
-            unavailable_minutes=conf.get(
-                CONF_UNAVAILABLE_MINUTES, DEFAULT_UNAVAILABLE_MINUTES
-            ),
-            notify_appliance_start=conf.get(CONF_NOTIFY_APPLIANCE_START, False),
+    store = FootmanStore(hass)
+    await store.async_load()
+    defaults = Defaults(
+        open_minutes=conf.get(CONF_OPEN_MINUTES, DEFAULT_OPEN_MINUTES),
+        battery_threshold=conf.get(CONF_BATTERY_THRESHOLD, DEFAULT_BATTERY_THRESHOLD),
+        notify_unavailable=conf.get(CONF_NOTIFY_UNAVAILABLE, True),
+        unavailable_minutes=conf.get(
+            CONF_UNAVAILABLE_MINUTES, DEFAULT_UNAVAILABLE_MINUTES
         ),
-        composer,
-        router.async_dispatch,
+        notify_start=conf.get(CONF_NOTIFY_APPLIANCE_START, False),
     )
-    entry.runtime_data = FootmanData(router=router, watcher=watcher, composer=composer)
+    watcher = Watcher(hass, store, defaults, composer, router.async_dispatch)
+    entry.runtime_data = FootmanData(
+        router=router, watcher=watcher, composer=composer, store=store
+    )
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
     async def _start(_hass: HomeAssistant) -> None:
         await watcher.async_start()
 
-    # Labels and the entity registry are complete once Home Assistant has started.
+    # The registries are complete once Home Assistant has started.
     entry.async_on_unload(async_at_started(hass, _start))
+    await async_register_panel(hass)
     entry.async_on_unload(watcher.async_stop)
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     return True
@@ -189,4 +188,8 @@ async def _async_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> Non
 
 async def async_unload_entry(hass: HomeAssistant, entry: FootmanConfigEntry) -> bool:
     """Unload a config entry."""
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if unloaded:
+        await entry.runtime_data.store.async_save()
+        async_remove_panel(hass)
+    return unloaded

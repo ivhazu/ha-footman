@@ -23,13 +23,16 @@
 
 Footman is your household's footman: it keeps an eye on the entities you choose and tells you on **Telegram** and on your **Alexa Echo** devices, writing the message by itself. No more one automation per notification.
 
-> **Status:** MVP (v0.1). The sidebar panel, morning/evening digests and AI-written messages are coming in the next releases.
+> **Status:** v0.2 (development). Morning/evening digests, recipients per rule and AI-written messages are coming in the next releases.
 
 ### How it works
 
 1. Install Footman and pick the channels (Telegram recipients, Echo devices).
-2. Footman creates two labels: `footman` and `footman_critico` (critical).
-3. Add the label to the entities you care about. Footman recognises the kind of entity and applies the right rule.
+2. Open **Footman** in the sidebar (administrators only). Filter by category (appliances, doors and windows, safety, alarms, lights, vehicles, batteries, connectivity, people) or by integration, and switch on the entities you care about.
+3. Footman recognises the kind of entity and proposes a rule. Open an entity to change it: timings, priority, **details** from the same device to add to the message (e.g. the programme and the estimated end of a dishwasher) and a **value dictionary** for codes the device does not explain.
+4. Devices, entities or whole integrations you never want to see can be **excluded**; they stay in the *Excluded* list and can be shown again.
+
+Entities labelled `footman` / `footman_critico` by version 0.1 are imported as rules once, on the first start of 0.2.
 
 | Entity | Notifies when | Example |
 |---|---|---|
@@ -54,7 +57,7 @@ Messages are available in Italian and English.
 
 - **Telegram** always receives everything, also at night (your phone has its own quiet mode).
 - **Echo** devices honour the do-not-disturb window (default 22:30–07:30), except for **critical** notifications.
-- Hazard alerts (water, smoke, gas, triggered alarm) and every alert from entities labelled `footman_critico` are critical.
+- Hazard alerts (water, smoke, gas, triggered alarm) are critical by default; any rule can be set to critical in the panel.
 - The same alert is not repeated within the minimum interval (default 5 minutes), except critical ones.
 
 ### Installation
@@ -81,11 +84,12 @@ Every delivery also fires the `footman_notification_sent` event.
 
 ### Roadmap
 
-1. ✅ MVP: labels, automatic rules, Telegram, Alexa, do not disturb, priority
-2. Sidebar panel to pick entities and customise rules
-3. Morning and evening digest, queue for messages held by do not disturb
-4. AI-written messages (`ai_task`, any provider configured in HA)
-5. Guided migration of existing automations, history, multiple Telegram recipients
+1. ✅ MVP: automatic rules, Telegram, Alexa, do not disturb, priority
+2. ✅ Sidebar panel to pick entities, customise rules, add details, exclude what you never need
+3. Recipients per rule, do not disturb per recipient
+4. Morning and evening digest, queue for messages held by do not disturb
+5. AI-written messages (`ai_task`, any provider configured in HA)
+6. Guided migration of existing automations, history, multiple Telegram recipients
 
 ---
 

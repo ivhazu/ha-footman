@@ -20,8 +20,6 @@ from .const import (
     CONF_ALEXA_TARGETS,
     CONF_BATTERY_THRESHOLD,
     CONF_COOLDOWN_MINUTES,
-    CONF_CRITICAL_LABEL,
-    CONF_LABEL,
     CONF_LANGUAGE,
     CONF_NOTIFY_APPLIANCE_START,
     CONF_NOTIFY_UNAVAILABLE,
@@ -32,8 +30,6 @@ from .const import (
     DEFAULT_ALEXA_DND_START,
     DEFAULT_BATTERY_THRESHOLD,
     DEFAULT_COOLDOWN_MINUTES,
-    DEFAULT_CRITICAL_LABEL,
-    DEFAULT_LABEL,
     DEFAULT_LANGUAGE,
     DEFAULT_OPEN_MINUTES,
     DEFAULT_UNAVAILABLE_MINUTES,
@@ -91,13 +87,6 @@ def _channels_schema(values: dict[str, Any]) -> vol.Schema:
 def _rules_schema(values: dict[str, Any]) -> vol.Schema:
     return vol.Schema(
         {
-            vol.Required(
-                CONF_LABEL, default=values.get(CONF_LABEL, DEFAULT_LABEL)
-            ): selector.TextSelector(),
-            vol.Required(
-                CONF_CRITICAL_LABEL,
-                default=values.get(CONF_CRITICAL_LABEL, DEFAULT_CRITICAL_LABEL),
-            ): selector.TextSelector(),
             vol.Required(
                 CONF_OPEN_MINUTES,
                 default=values.get(CONF_OPEN_MINUTES, DEFAULT_OPEN_MINUTES),

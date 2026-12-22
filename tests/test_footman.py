@@ -23,16 +23,16 @@ from custom_components.footman.const import (
     CONF_ALEXA_TARGETS,
     CONF_BATTERY_THRESHOLD,
     CONF_COOLDOWN_MINUTES,
-    CONF_CRITICAL_LABEL,
-    CONF_LABEL,
     CONF_LANGUAGE,
     CONF_NOTIFY_UNAVAILABLE,
     CONF_OPEN_MINUTES,
     CONF_TELEGRAM_TARGETS,
     CONF_UNAVAILABLE_MINUTES,
     DOMAIN,
+    Priority,
 )
 from custom_components.footman.router import in_window
+from custom_components.footman.rules import Rule, classify_state
 
 TELEGRAM = "notify.telegram_andrea"
 ECHO = "media_player.echo_dot"
@@ -43,8 +43,6 @@ BASE = {
     CONF_ALEXA_TARGETS: [ECHO],
     CONF_ALEXA_DND_START: "22:30:00",
     CONF_ALEXA_DND_END: "07:30:00",
-    CONF_LABEL: "footman",
-    CONF_CRITICAL_LABEL: "footman_critico",
     CONF_OPEN_MINUTES: 10,
     CONF_BATTERY_THRESHOLD: 15,
     CONF_NOTIFY_UNAVAILABLE: True,
@@ -97,9 +95,16 @@ def _register(hass: HomeAssistant, entity_id: str) -> None:
 
 
 def _label(hass: HomeAssistant, entity_id: str, label: str = "footman") -> None:
-    """Give an entity a Footman label."""
-    label_id = lr.async_get(hass).async_get_label_by_name(label).label_id
-    er.async_get(hass).async_update_entity(entity_id, labels={label_id})
+    """Watch an entity with the rule Footman proposes (critical on request)."""
+    data = hass.config_entries.async_loaded_entries(DOMAIN)[0].runtime_data
+    state = hass.states.get(entity_id)
+    rule = Rule.proposal(
+        entity_id,
+        classify_state(state),
+        data.watcher.defaults,
+        critical=label == "footman_critico",
+    )
+    data.watcher.async_set_rule(rule)
 
 
 def test_in_window() -> None:
@@ -133,8 +138,6 @@ async def test_config_flow(hass: HomeAssistant) -> None:
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"],
             {
-                CONF_LABEL: "footman",
-                CONF_CRITICAL_LABEL: "footman_critico",
                 CONF_OPEN_MINUTES: 10.0,
                 CONF_BATTERY_THRESHOLD: 15.0,
                 CONF_NOTIFY_UNAVAILABLE: True,
@@ -147,12 +150,33 @@ async def test_config_flow(hass: HomeAssistant) -> None:
     assert result["data"][CONF_OPEN_MINUTES] == 10
 
 
-async def test_labels_are_created(hass: HomeAssistant) -> None:
-    """Setting up creates both labels."""
-    await _setup(hass)
+async def test_labels_are_imported_once(hass: HomeAssistant) -> None:
+    """Entities labelled by Footman 0.1 become rules on the first start."""
     labels = lr.async_get(hass)
-    assert labels.async_get_label_by_name("footman")
-    assert labels.async_get_label_by_name("footman_critico")
+    normal = labels.async_create("footman")
+    critical = labels.async_create("footman_critico")
+    for entity_id in ("switch.pompa", "binary_sensor.porta_freezer"):
+        _register(hass, entity_id)
+    hass.states.async_set("switch.pompa", "off")
+    hass.states.async_set(
+        "binary_sensor.porta_freezer", "off", {"device_class": "door"}
+    )
+    registry = er.async_get(hass)
+    registry.async_update_entity("switch.pompa", labels={normal.label_id})
+    registry.async_update_entity(
+        "binary_sensor.porta_freezer", labels={critical.label_id}
+    )
+    entry = await _setup(hass)
+    rules = entry.runtime_data.store.rules
+    assert set(rules) == {"switch.pompa", "binary_sensor.porta_freezer"}
+    assert rules["binary_sensor.porta_freezer"].priority is Priority.CRITICAL
+    assert rules["switch.pompa"].priority is Priority.NORMAL
+    assert entry.runtime_data.store.labels_imported
+
+    # Afterwards labels no longer drive anything.
+    registry.async_update_entity("switch.pompa", labels=set())
+    await hass.async_block_till_done()
+    assert "switch.pompa" in entry.runtime_data.watcher.watches
 
 
 async def test_door_left_open(
@@ -341,10 +365,10 @@ async def test_cooldown(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> 
     assert calls.telegram_messages() == ["🔔 Pompa: acceso.", "🔔 Pompa: spento."]
 
 
-async def test_unlabelled_entity_is_ignored(
+async def test_deleted_rule_is_ignored(
     hass: HomeAssistant, freezer: FrozenDateTimeFactory
 ) -> None:
-    """Removing the label stops notifications."""
+    """Deleting the rule stops notifications."""
     freezer.move_to(NOON)
     calls = Calls(hass)
     _register(hass, "switch.luce")
@@ -352,7 +376,8 @@ async def test_unlabelled_entity_is_ignored(
     await _setup(hass)
     _label(hass, "switch.luce")
     await hass.async_block_till_done()
-    er.async_get(hass).async_update_entity("switch.luce", labels=set())
+    data = hass.config_entries.async_loaded_entries(DOMAIN)[0].runtime_data
+    data.watcher.async_delete_rule("switch.luce")
     await hass.async_block_till_done()
     hass.states.async_set("switch.luce", "on", {"friendly_name": "Luce"})
     await hass.async_block_till_done()
@@ -645,3 +670,122 @@ async def test_start_notice_is_off_by_default(
     await hass.async_block_till_done()
     await _start_cycle(hass, freezer, "binary_sensor.lavatrice_in_funzione", attrs)
     assert calls.telegram == []
+
+
+async def test_details_and_dictionary(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    """Detail entities and the value dictionary end up in the message."""
+    freezer.move_to(NOON)
+    calls = Calls(hass)
+    for entity_id in ("binary_sensor.lavastoviglie_in_esecuzione", "select.ciclo"):
+        _register(hass, entity_id)
+    hass.states.async_set(
+        "binary_sensor.lavastoviglie_in_esecuzione",
+        "on",
+        {"device_class": "running", "friendly_name": "Lavastoviglie In esecuzione"},
+    )
+    hass.states.async_set("select.ciclo", "8a", {"friendly_name": "Ciclo"})
+    entry = await _setup(hass)
+    entry.runtime_data.watcher.async_set_rule(
+        Rule(
+            entity_id="binary_sensor.lavastoviglie_in_esecuzione",
+            details=["select.ciclo"],
+            values={"8a": "Eco"},
+        )
+    )
+    await hass.async_block_till_done()
+    hass.states.async_set(
+        "binary_sensor.lavastoviglie_in_esecuzione",
+        "off",
+        {"device_class": "running", "friendly_name": "Lavastoviglie In esecuzione"},
+    )
+    await hass.async_block_till_done()
+    freezer.tick(timedelta(seconds=61))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert calls.telegram_messages() == [
+        "🔔 Ciclo terminato: Lavastoviglie — Ciclo: Eco."
+    ]
+
+
+async def test_websocket_rules_and_exclusions(
+    hass: HomeAssistant, hass_ws_client
+) -> None:
+    """The panel lists entities, saves rules and exclusions."""
+    _register(hass, "binary_sensor.porta")
+    hass.states.async_set(
+        "binary_sensor.porta", "off", {"device_class": "door", "friendly_name": "Porta"}
+    )
+    entry = await _setup(hass)
+    client = await hass_ws_client(hass)
+
+    await client.send_json_auto_id({"type": "footman/entities"})
+    msg = await client.receive_json()
+    assert msg["success"]
+    row = next(
+        e for e in msg["result"]["entities"] if e["entity_id"] == "binary_sensor.porta"
+    )
+    assert row["kind"] == "opening"
+    assert row["categories"] == ["openings"]
+    assert row["rule"] is None
+
+    await client.send_json_auto_id(
+        {"type": "footman/rule/get", "entity_id": "binary_sensor.porta"}
+    )
+    msg = await client.receive_json()
+    assert msg["result"]["saved"] is False
+    rule = msg["result"]["rule"]
+    assert rule["open_minutes"] == 10
+    assert msg["result"]["preview"][0]["message"] == "Porta è aperta da 10 minuti."
+
+    rule["open_minutes"] = 3
+    rule["priority"] = "critical"
+    await client.send_json_auto_id({"type": "footman/rule/save", "rule": rule})
+    msg = await client.receive_json()
+    assert msg["success"]
+    watch = entry.runtime_data.watcher.watches["binary_sensor.porta"]
+    assert watch.critical
+    assert watch.rule.open_minutes == 3
+
+    await client.send_json_auto_id(
+        {
+            "type": "footman/exclude",
+            "target": "integration",
+            "item": "test",
+            "excluded": True,
+        }
+    )
+    msg = await client.receive_json()
+    assert msg["result"]["excluded"]["integrations"] == ["test"]
+    await client.send_json_auto_id({"type": "footman/entities"})
+    msg = await client.receive_json()
+    row = next(
+        e for e in msg["result"]["entities"] if e["entity_id"] == "binary_sensor.porta"
+    )
+    assert row["excluded"] is True
+
+    await client.send_json_auto_id(
+        {"type": "footman/rule/delete", "entity_id": "binary_sensor.porta"}
+    )
+    msg = await client.receive_json()
+    assert msg["success"]
+    assert "binary_sensor.porta" not in entry.runtime_data.watcher.watches
+
+
+async def test_rules_survive_restart(hass: HomeAssistant, hass_storage) -> None:
+    """Rules are saved and read back."""
+    hass_storage["footman.rules"] = {
+        "version": 1,
+        "key": "footman.rules",
+        "data": {
+            "rules": [{"entity_id": "switch.pompa", "priority": "critical"}],
+            "excluded": {"devices": ["abc"], "entities": [], "integrations": []},
+            "labels_imported": True,
+        },
+    }
+    hass.states.async_set("switch.pompa", "off")
+    entry = await _setup(hass)
+    data = entry.runtime_data
+    assert data.watcher.watches["switch.pompa"].critical
+    assert data.store.exclusions.devices == {"abc"}

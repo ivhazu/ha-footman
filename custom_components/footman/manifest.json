@@ -3,7 +3,9 @@
   "name": "Footman",
   "after_dependencies": [
     "alexa_devices",
+    "frontend",
     "notify",
+    "panel_custom",
     "telegram_bot"
   ],
   "categories": [
@@ -13,11 +15,15 @@
     "@ivhazu"
   ],
   "config_flow": true,
+  "dependencies": [
+    "http",
+    "websocket_api"
+  ],
   "documentation": "https://github.com/ivhazu/ha-footman",
   "integration_type": "service",
   "iot_class": "calculated",
   "issue_tracker": "https://github.com/ivhazu/ha-footman/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.1.2"
+  "version": "0.2.0"
 }

@@ -1,11 +1,9 @@
-"""Watch labelled entities and turn state changes into notifications."""
+"""Watch the entities that have a rule and turn changes into notifications."""
 
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
 from datetime import timedelta
-from enum import StrEnum
 import logging
 import re
 
@@ -23,90 +21,26 @@ from homeassistant.helpers import (
     label_registry as lr,
 )
 from homeassistant.helpers.event import async_call_later, async_track_state_change_event
+from homeassistant.util import dt as dt_util
 
 from .composer import Composer
 from .const import (
     BATTERY_HYSTERESIS,
-    CONNECTIVITY_GRACE_MINUTES,
-    HAZARD_CLASSES,
-    MOTION_CLASSES,
-    OPENING_CLASSES,
-    RUNNING_CLASSES,
-    RUNNING_DEBOUNCE_SECONDS,
     RUNNING_START_DELAY_SECONDS,
-    TOGGLE_DOMAINS,
     UNAVAILABLE_STATES,
     Priority,
 )
 from .models import Notification
+from .rules import Defaults, Kind, Rule, classify_state
+from .store import FootmanStore
 
 _LOGGER = logging.getLogger(__name__)
 
 Dispatch = Callable[[Notification], Awaitable[object]]
 
-
-class Kind(StrEnum):
-    """Preset applied to a watched entity."""
-
-    OPENING = "opening"
-    HAZARD = "hazard"
-    RUNNING = "running"
-    CONNECTIVITY = "connectivity"
-    BATTERY_LOW = "battery_low"
-    PROBLEM = "problem"
-    MOTION = "motion"
-    TOGGLE = "toggle"
-    PERSON = "person"
-    BATTERY = "battery"
-    ALARM = "alarm"
-    DOORBELL = "doorbell"
-    EVENT = "event"
-    GENERIC = "generic"
-
-
-def classify(state: State) -> Kind:
-    """Pick the preset for an entity from its domain and device class."""
-    domain = state.domain
-    device_class = state.attributes.get("device_class")
-    if domain == "binary_sensor":
-        if device_class in OPENING_CLASSES:
-            return Kind.OPENING
-        if device_class in HAZARD_CLASSES:
-            return Kind.HAZARD
-        if device_class in RUNNING_CLASSES:
-            return Kind.RUNNING
-        if device_class == "connectivity":
-            return Kind.CONNECTIVITY
-        if device_class == "battery":
-            return Kind.BATTERY_LOW
-        if device_class == "problem":
-            return Kind.PROBLEM
-        if device_class in MOTION_CLASSES:
-            return Kind.MOTION
-        return Kind.TOGGLE
-    if domain in TOGGLE_DOMAINS:
-        return Kind.TOGGLE
-    if domain in ("person", "device_tracker"):
-        return Kind.PERSON
-    if domain == "sensor" and device_class == "battery":
-        return Kind.BATTERY
-    if domain == "alarm_control_panel":
-        return Kind.ALARM
-    if domain == "event":
-        return Kind.DOORBELL if device_class == "doorbell" else Kind.EVENT
-    return Kind.GENERIC
-
-
-@dataclass(slots=True)
-class WatchSettings:
-    """User settings that shape the presets."""
-
-    open_minutes: int
-    battery_threshold: int
-    notify_unavailable: bool
-    unavailable_minutes: int
-    notify_appliance_start: bool = False
-
+# Labels used by Footman 0.1: imported once as rules, then no longer read.
+LEGACY_LABEL = "footman"
+LEGACY_CRITICAL_LABEL = "footman_critico"
 
 # Words that describe the "running" sensor itself rather than the appliance.
 _RUNNING_SUFFIX_RE = re.compile(
@@ -140,17 +74,14 @@ class EntityWatch:
     def __init__(
         self,
         hass: HomeAssistant,
-        entity_id: str,
-        critical: bool,
-        settings: WatchSettings,
+        rule: Rule,
         composer: Composer,
         dispatch: Dispatch,
     ) -> None:
         """Initialize the watch."""
         self.hass = hass
-        self.entity_id = entity_id
-        self.critical = critical
-        self._settings = settings
+        self.rule = rule
+        self.entity_id = rule.entity_id
         self._composer = composer
         self._dispatch = dispatch
         self._open_timer: CALLBACK_TYPE | None = None
@@ -165,6 +96,11 @@ class EntityWatch:
         self._unavailable_notified = False
         self._battery_low = False
 
+    @property
+    def critical(self) -> bool:
+        """The rule asks for critical notifications."""
+        return self.rule.priority is Priority.CRITICAL
+
     @staticmethod
     def _name(state: State) -> str:
         return state.name or state.entity_id
@@ -173,6 +109,8 @@ class EntityWatch:
         return Priority.CRITICAL if self.critical else default
 
     def _send(self, message: str, key: str, priority: Priority | None = None) -> None:
+        if details := format_details(self.hass, self.rule):
+            message = f"{message.rstrip('.!')} — {details}."
         notification = Notification(
             message=message,
             priority=priority or self._priority(),
@@ -217,18 +155,18 @@ class EntityWatch:
         if old is None:
             return
 
-        kind = classify(new)
+        kind = classify_state(new)
         handler = getattr(self, f"_on_{kind.value}")
         handler(old, new)
 
     # --- unavailable -----------------------------------------------------
 
     def _start_unavailable_timer(self) -> None:
-        if not self._settings.notify_unavailable or self._unavailable_timer:
+        if not self.rule.notify_unavailable or self._unavailable_timer:
             return
         self._unavailable_timer = async_call_later(
             self.hass,
-            timedelta(minutes=self._settings.unavailable_minutes),
+            timedelta(minutes=self.rule.unavailable_minutes),
             self._unavailable_elapsed,
         )
 
@@ -243,7 +181,7 @@ class EntityWatch:
             self._composer.text(
                 "unavailable",
                 name=self._name(state),
-                minutes=self._settings.unavailable_minutes,
+                minutes=self.rule.unavailable_minutes,
             ),
             "unavailable",
             Priority.NORMAL,
@@ -271,7 +209,7 @@ class EntityWatch:
                 self._open_timer()
             self._open_timer = async_call_later(
                 self.hass,
-                timedelta(minutes=self._settings.open_minutes),
+                timedelta(minutes=self.rule.open_minutes),
                 self._open_elapsed,
             )
             return
@@ -295,7 +233,7 @@ class EntityWatch:
             self._composer.text(
                 "opening_left_open",
                 name=self._name(state),
-                minutes=self._settings.open_minutes,
+                minutes=self.rule.open_minutes,
             ),
             "open",
         )
@@ -310,7 +248,6 @@ class EntityWatch:
                     "hazard_on", new.attributes.get("device_class"), name=name
                 ),
                 "hazard_on",
-                Priority.CRITICAL,
             )
         else:
             self._send(self._composer.text("hazard_off", name=name), "hazard_off")
@@ -324,7 +261,7 @@ class EntityWatch:
                 self._finished_timer()
                 self._finished_timer = None
             if (
-                self._settings.notify_appliance_start
+                self.rule.notify_start
                 and not self._start_announced
                 and self._started_timer is None
             ):
@@ -341,7 +278,7 @@ class EntityWatch:
         if old.state == "on" and new.state == "off" and self._finished_timer is None:
             self._finished_timer = async_call_later(
                 self.hass,
-                timedelta(seconds=RUNNING_DEBOUNCE_SECONDS),
+                timedelta(seconds=self.rule.finish_seconds),
                 self._finished_elapsed,
             )
 
@@ -380,7 +317,7 @@ class EntityWatch:
             if self._disconnect_timer is None:
                 self._disconnect_timer = async_call_later(
                     self.hass,
-                    timedelta(minutes=CONNECTIVITY_GRACE_MINUTES),
+                    timedelta(minutes=self.rule.connectivity_minutes),
                     self._disconnect_elapsed,
                 )
             return
@@ -445,7 +382,7 @@ class EntityWatch:
             value = float(new.state)
         except ValueError:
             return
-        threshold = self._settings.battery_threshold
+        threshold = self.rule.battery_threshold
         if value <= threshold and not self._battery_low:
             self._battery_low = True
             self._send(
@@ -504,53 +441,170 @@ class EntityWatch:
         )
 
 
+def _short_name(hass: HomeAssistant, state: State) -> str:
+    """The entity's own name, without the device name in front."""
+    entry = er.async_get(hass).async_get(state.entity_id)
+    if entry is not None:
+        own = entry.name or entry.original_name
+        if own:
+            return own
+    return state.name or state.entity_id
+
+
+def _value_text(state: State, labels: dict[str, str]) -> str | None:
+    value = state.state
+    if value in UNAVAILABLE_STATES or value == "":
+        return None
+    if value in labels:
+        return labels[value]
+    if state.attributes.get("device_class") == "timestamp":
+        when = dt_util.parse_datetime(value)
+        if when is not None:
+            return dt_util.as_local(when).strftime("%H:%M")
+    unit = state.attributes.get("unit_of_measurement")
+    return f"{value} {unit}" if unit else value
+
+
+def format_details(hass: HomeAssistant, rule: Rule) -> str:
+    """The values of the rule's detail entities, as 'Name: value · ...'."""
+    parts: list[str] = []
+    for entity_id in rule.details:
+        state = hass.states.get(entity_id)
+        if state is None:
+            continue
+        text = _value_text(state, rule.values)
+        if text is None:
+            continue
+        parts.append(f"{_short_name(hass, state)}: {text}")
+    return " · ".join(parts)
+
+
+def preview_messages(
+    hass: HomeAssistant, composer: Composer, rule: Rule
+) -> list[dict[str, str]]:
+    """Example messages for a rule, built from the entity's current state."""
+    state = hass.states.get(rule.entity_id)
+    if state is None:
+        return []
+    name = state.name or state.entity_id
+    kind = classify_state(state)
+    texts: list[tuple[str, str]] = []
+    if kind is Kind.RUNNING:
+        appliance = appliance_name(hass, state)
+        if rule.notify_start:
+            texts.append(("start", composer.text("running_started", name=appliance)))
+        texts.append(("finish", composer.text("running_finished", name=appliance)))
+    elif kind is Kind.OPENING:
+        texts.append(
+            (
+                "open",
+                composer.text(
+                    "opening_left_open", name=name, minutes=rule.open_minutes
+                ),
+            )
+        )
+    elif kind is Kind.HAZARD:
+        texts.append(
+            (
+                "on",
+                composer.text(
+                    "hazard_on", state.attributes.get("device_class"), name=name
+                ),
+            )
+        )
+    elif kind is Kind.CONNECTIVITY:
+        texts.append(("off", composer.text("connectivity_lost", name=name)))
+    elif kind is Kind.BATTERY:
+        texts.append(
+            (
+                "low",
+                composer.text("battery_low", name=name, value=rule.battery_threshold),
+            )
+        )
+    elif kind is Kind.BATTERY_LOW:
+        texts.append(("low", composer.text("battery_binary_low", name=name)))
+    elif kind is Kind.PERSON:
+        texts.append(("home", composer.text("person_home", name=name)))
+    elif kind is Kind.ALARM:
+        texts.append(("triggered", composer.text("alarm_triggered", name=name)))
+    elif kind is Kind.DOORBELL:
+        texts.append(("ring", composer.text("doorbell", name=name)))
+    elif kind is Kind.TOGGLE:
+        texts.append(("on", composer.text("toggle_on", name=name)))
+    elif kind is Kind.MOTION:
+        texts.append(("on", composer.text("motion", name=name)))
+    elif kind is Kind.PROBLEM:
+        texts.append(("on", composer.text("problem_on", name=name)))
+    else:
+        texts.append(
+            ("change", composer.text("state_changed", name=name, state=state.state))
+        )
+    details = format_details(hass, rule)
+    return [
+        {
+            "event": event,
+            "message": f"{text.rstrip('.!')} — {details}." if details else text,
+        }
+        for event, text in texts
+    ]
+
+
 class Watcher:
-    """Keep the set of labelled entities in sync and route their changes."""
+    """Keep one watch per enabled rule and route state changes to it."""
 
     def __init__(
         self,
         hass: HomeAssistant,
-        label_name: str,
-        critical_label_name: str,
-        settings: WatchSettings,
+        store: FootmanStore,
+        defaults: Defaults,
         composer: Composer,
         dispatch: Dispatch,
     ) -> None:
         """Initialize the watcher."""
         self.hass = hass
-        self._label_name = label_name
-        self._critical_label_name = critical_label_name
-        self._settings = settings
+        self.store = store
+        self.defaults = defaults
         self._composer = composer
         self._dispatch = dispatch
         self.watches: dict[str, EntityWatch] = {}
         self._unsub_state: CALLBACK_TYPE | None = None
-        self._unsub_registry: list[CALLBACK_TYPE] = []
         self._listeners: list[Callable[[], None]] = []
 
     async def async_start(self) -> None:
-        """Make sure the labels exist and start watching."""
-        labels = lr.async_get(self.hass)
-        for name in (self._label_name, self._critical_label_name):
-            if labels.async_get_label_by_name(name) is None:
-                labels.async_create(name, icon="mdi:bell-ring-outline")
-                _LOGGER.info("Created label '%s' for Footman", name)
-        self._unsub_registry = [
-            self.hass.bus.async_listen(
-                er.EVENT_ENTITY_REGISTRY_UPDATED, self._registry_changed
-            ),
-            self.hass.bus.async_listen(
-                lr.EVENT_LABEL_REGISTRY_UPDATED, self._registry_changed
-            ),
-        ]
+        """Import the old labels once, then start watching."""
+        if not self.store.labels_imported:
+            self._import_labels()
+            self.store.labels_imported = True
+            await self.store.async_save()
         self._rebuild()
+
+    def _import_labels(self) -> None:
+        """Turn the entities labelled by Footman 0.1 into rules."""
+        labels = lr.async_get(self.hass)
+        registry = er.async_get(self.hass)
+        imported = 0
+        for label_name, critical in (
+            (LEGACY_LABEL, False),
+            (LEGACY_CRITICAL_LABEL, True),
+        ):
+            label = labels.async_get_label_by_name(label_name)
+            if label is None:
+                continue
+            for entry in er.async_entries_for_label(registry, label.label_id):
+                if entry.entity_id in self.store.rules and not critical:
+                    continue
+                state = self.hass.states.get(entry.entity_id)
+                kind = classify_state(state) if state is not None else Kind.GENERIC
+                self.store.rules[entry.entity_id] = Rule.proposal(
+                    entry.entity_id, kind, self.defaults, critical=critical
+                )
+                imported += 1
+        if imported:
+            _LOGGER.info("Footman imported %d labelled entities as rules", imported)
 
     @callback
     def async_stop(self) -> None:
         """Stop watching."""
-        for unsub in self._unsub_registry:
-            unsub()
-        self._unsub_registry = []
         if self._unsub_state:
             self._unsub_state()
             self._unsub_state = None
@@ -564,39 +618,35 @@ class Watcher:
         self._listeners.append(listener)
         return lambda: self._listeners.remove(listener)
 
-    def _label_entities(self, name: str) -> set[str]:
-        label = lr.async_get(self.hass).async_get_label_by_name(name)
-        if label is None:
-            return set()
-        registry = er.async_get(self.hass)
-        return {
-            entry.entity_id
-            for entry in er.async_entries_for_label(registry, label.label_id)
-            if entry.disabled_by is None
-        }
-
     @callback
-    def _registry_changed(self, _event: Event) -> None:
+    def async_set_rule(self, rule: Rule) -> None:
+        """Add or replace a rule and save it."""
+        self.store.rules[rule.entity_id] = rule
+        self.store.async_schedule_save()
         self._rebuild()
 
     @callback
-    def _rebuild(self) -> None:
-        critical = self._label_entities(self._critical_label_name)
-        wanted = self._label_entities(self._label_name) | critical
+    def async_delete_rule(self, entity_id: str) -> None:
+        """Remove a rule and save."""
+        if self.store.rules.pop(entity_id, None) is not None:
+            self.store.async_schedule_save()
+            self._rebuild()
 
-        for entity_id in set(self.watches) - wanted:
+    @callback
+    def _rebuild(self) -> None:
+        wanted = {
+            entity_id: rule
+            for entity_id, rule in self.store.rules.items()
+            if rule.enabled
+        }
+        for entity_id in set(self.watches) - set(wanted):
             self.watches.pop(entity_id).cancel()
-        for entity_id in wanted:
+        for entity_id, rule in wanted.items():
             if watch := self.watches.get(entity_id):
-                watch.critical = entity_id in critical
+                watch.rule = rule
             else:
                 self.watches[entity_id] = EntityWatch(
-                    self.hass,
-                    entity_id,
-                    entity_id in critical,
-                    self._settings,
-                    self._composer,
-                    self._dispatch,
+                    self.hass, rule, self._composer, self._dispatch
                 )
 
         if self._unsub_state:

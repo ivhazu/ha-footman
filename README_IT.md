@@ -23,13 +23,16 @@
 
 Footman è il valletto di casa: tiene d'occhio le entità che scegli e ti avvisa su **Telegram** e sugli **Echo di Alexa**, scrivendo il messaggio da solo. Niente più un'automazione per ogni notifica.
 
-> **Stato:** MVP (v0.1). Il pannello nel menu laterale, i riepiloghi mattutino/serale e i testi generati con l'AI arriveranno nelle prossime versioni.
+> **Stato:** v0.2 (in sviluppo). I riepiloghi mattutino/serale, i destinatari per regola e i testi generati con l'AI arriveranno nelle prossime versioni.
 
 ### Come funziona
 
 1. Installi Footman e scegli i canali (destinatari Telegram, Echo).
-2. Footman crea due etichette: `footman` e `footman_critico`.
-3. Metti l'etichetta alle entità che ti interessano. Footman capisce che tipo di entità è e applica la regola adatta.
+2. Apri **Footman** nel menu laterale (solo amministratori). Filtra per categoria (elettrodomestici, porte e finestre, sicurezza, allarmi, luci, veicoli, batterie, connettività, persone) o per integrazione e accendi le entità che ti interessano.
+3. Footman capisce che tipo di entità è e propone una regola. Apri l'entità per cambiarla: tempi, priorità, **dettagli** dello stesso dispositivo da aggiungere al messaggio (per esempio il programma e la fine stimata della lavastoviglie) e un **dizionario dei valori** per i codici che il dispositivo non spiega.
+4. I dispositivi, le entità o le intere integrazioni che non vuoi mai vedere si possono **escludere**: restano nell'elenco *Esclusi* e si possono rimostrare.
+
+Le entità con le etichette `footman` / `footman_critico` della versione 0.1 vengono importate come regole una sola volta, al primo avvio della 0.2.
 
 | Entità | Quando avvisa | Esempio |
 |---|---|---|
@@ -52,7 +55,7 @@ Footman è il valletto di casa: tiene d'occhio le entità che scegli e ti avvisa
 
 - **Telegram** riceve sempre tutto, anche di notte (il telefono ha già il suo silenzioso).
 - Gli **Echo** rispettano la fascia di non disturbare (predefinita 22:30–07:30), tranne le notifiche **critiche**.
-- Sono critiche le notifiche di pericolo (acqua, fumo, gas, allarme scattato) e tutte quelle delle entità con l'etichetta `footman_critico`.
+- Le notifiche di pericolo (acqua, fumo, gas, allarme scattato) sono critiche per impostazione predefinita; ogni regola si può rendere critica dal pannello.
 - Lo stesso avviso non si ripete prima dell'intervallo minimo scelto (predefinito 5 minuti), tranne le critiche.
 
 ### Installazione
@@ -79,11 +82,12 @@ Ogni consegna genera anche l'evento `footman_notification_sent`.
 
 ### Roadmap
 
-1. ✅ MVP: etichette, regole automatiche, Telegram, Alexa, non disturbare, priorità
-2. Pannello nel menu laterale per scegliere le entità e personalizzare le regole
-3. Riepilogo mattutino e serale, coda delle notifiche trattenute dal non disturbare
-4. Testi generati con l'AI (`ai_task`, qualsiasi provider configurato in HA)
-5. Migrazione guidata delle automazioni esistenti, storico, più destinatari Telegram
+1. ✅ MVP: regole automatiche, Telegram, Alexa, non disturbare, priorità
+2. ✅ Pannello nel menu laterale per scegliere le entità, personalizzare le regole, aggiungere dettagli, escludere ciò che non serve
+3. Destinatari per regola, non disturbare per destinatario
+4. Riepilogo mattutino e serale, coda delle notifiche trattenute dal non disturbare
+5. Testi generati con l'AI (`ai_task`, qualsiasi provider configurato in HA)
+6. Migrazione guidata delle automazioni esistenti, storico, più destinatari Telegram
 
 ---
 
